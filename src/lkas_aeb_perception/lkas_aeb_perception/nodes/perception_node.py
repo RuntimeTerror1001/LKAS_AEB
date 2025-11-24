@@ -7,12 +7,9 @@ from carla_msgs.msg import CarlaEgoVehicleStatus
 from lkas_aeb_msgs.msg import Obstacle, ObstacleArray, LaneInfo
 from geometry_msgs.msg import Point
 
-from lkas_aeb.modules.perception.lane_detector import LaneDetector
-from lkas_aeb.modules.perception.obstacle_detector import ObstacleDetector
-from lkas_aeb.util.helpers import load_params
-
-import os
-from ament_index_python.packages import get_package_share_directory 
+from lkas_aeb_perception.detectors.lane_detector import LaneDetector
+from lkas_aeb_perception.detectors.obstacle_detector import ObstacleDetector
+from lkas_aeb_perception.utils .helpers import load_params
 
 """
 PERCEPTION NODE
@@ -37,24 +34,40 @@ class PerceptionNode(Node):
         super().__init__('perception_node')
 
         # ========================
-        # PARAMETER LOADING
+        # PARAMETERS
         # ========================
-        # Load configuration file paths
-        package_path = get_package_share_directory('lkas_aeb')
-        lkas_params_path = os.path.join(package_path, 'config', 'params', 'lkas_params.yaml')
-        aeb_params_path = os.path.join(package_path, 'config', 'params', 'aeb_params.yaml')
+        lkas_params_path = self.declare_parameter('lkas_params_path', '').value
+        model_path = self.declare_parameter('model_path', '').value
+        focal_length = self.declare_parameter('focal_length', 1100.0).value
+        conf_thresh = self.declare_parameter('confidence_threshold', 0.5).value
+        roi_w = self.declare_parameter('roi_width_pct', 1.0).value
+        roi_y = self.declare_parameter('roi_y_start_pct', 0.0).value
 
-        # Declare ROS parameters
-        self.declare_parameter('lkas_params_path', lkas_params_path)
-        self.declare_parameter('aeb_params_path', aeb_params_path)
+        # ========================
+        # DETECTOR INITIALIZATION
+        # ========================
         
-        # Load parameters from YAML files
-        lkas_params = load_params(self.get_parameter('lkas_params_path').value, logger=self.get_logger())
-        aeb_params = load_params(self.get_parameter('aeb_params_path').value, logger=self.get_logger())
+        # 1. Lane Detector
+        self.get_logger().info(f"Loading LKAS Params from: {lkas_params_path}")
+        lkas_params = load_params(lkas_params_path, logger=self.get_logger())
+        self.lane_detector = LaneDetector({'lane_detection': lkas_params['lane_detection']})
 
-        # Extract configuration sections
-        lane_params = lkas_params['lane_detection']
-        perception_params = aeb_params['perception']
+        # 2. Obstacle Detector
+        classes_of_interest = [0, 1, 2, 3, 5, 7]
+
+        roi_config = {
+            'width_pct': roi_w,
+            'y_start_pct': roi_y
+        }
+
+        self.get_logger().info(f"Loading YOLO Model from:{model_path}")
+        self.obstacle_detector = ObstacleDetector(
+            model_path=model_path,
+            class_list=classes_of_interest,
+            conf_thres=conf_thresh,
+            focal_length=focal_length,
+            roi_config=roi_config
+        )
 
         # ========================
         # STATE VARIABLES
@@ -63,39 +76,25 @@ class PerceptionNode(Node):
         self.last_image_time = None
 
         # ========================
-        # DETECTOR INITIALIZATION
+        # ROS COMMUNNICATIN SETUP
         # ========================
-        self.lane_detector = LaneDetector({'lane_detection':lane_params})
-        self.obstacle_detector = ObstacleDetector({'perception':perception_params})
+        self.bridge = CvBridge()
 
-        # ========================
-        # ROS COMMUNICATION SETUP
-        # ========================
         # Subscribers
         self.speed_sub = self.create_subscription(
             CarlaEgoVehicleStatus, '/carla/hero/vehicle_status', self.speed_cb, 10
         )
         self.cam_sub = self.create_subscription(
-            Image, '/carla/hero/rgb_front/image', self.camera_cb, 10
+            Image, 'carla/hero/rgb_front/image', self.camera_cb, 10
         )
 
         # Publishers
-        self.lane_img_pub = self.create_publisher(
-            Image, '/perception/lane_markers', 10
-        )
-        self.obstacle_img_pub = self.create_publisher(
-            Image, '/perception/obstacles', 10
-        )
-        self.lane_info_pub = self.create_publisher(
-            LaneInfo, '/perception/lane_info', 10
-        )
-        self.obstacles_pub = self.create_publisher(
-            ObstacleArray, '/perception/obstacles_info', 10
-        )
+        self.lane_img_pub = self.create_publisher(Image, '/perception/lane_markers', 10)
+        self.obstacle_img_pub = self.create_publisher(Image, '/perception/obstacles', 10)
+        self.lane_info_pub = self.create_publisher(LaneInfo, '/perception/lane_info', 10)
+        self.obstacles_pub = self.create_publisher(ObstacleArray, '/perception/obstacles_info', 10)
 
-        # OpenCV Bridge for image conversion
-        self.bridge = CvBridge()
-        self.get_logger().info("Perception Node Initialized.")
+        self.get_logger().info('Perception Node Initialized')
 
     def speed_cb(self, msg):
         """
@@ -125,15 +124,8 @@ class PerceptionNode(Node):
             # ========================
             # LANE DETECTION PROCESSING
             # ========================
-            detection_res  = self.lane_detector.detect_lanes(cv_image)
-            
-            # Handle different result formats for backward compatibility
-            if len(detection_res) == 7:  # New format with confidence and distance
-                lane_img, lane_center, left_curv, right_curv, lane_width, confidence, distance = detection_res
-            else:  # Backward compatibility with old format
-                lane_img, lane_center, left_curv, right_curv, lane_width = detection_res
-                confidence = 50.0  # Default confidence
-                distance = 15.0   # Default distance
+            lane_res  = self.lane_detector.detect_lanes(cv_image)
+            lane_img, lane_center, left_curv, right_curv, lane_width, confidence, distance = lane_res
 
             # Publish annotated lane detection image
             self.lane_img_pub.publish(self.bridge.cv2_to_imgmsg(lane_img, 'bgr8'))
