@@ -12,6 +12,7 @@ find_package(rclcpp_components REQUIRED)
 find_package(message_filters REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 find_package(lkas_aeb_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -22,6 +23,7 @@ find_package(cv_bridge REQUIRED)
 find_package(image_geometry REQUIRED)
 find_package(PCL REQUIRED COMPONENTS common)
 find_package(pcl_conversions REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 add_library(front_fusion_node SHARED
   src/front_fusion_node.cpp
@@ -61,6 +63,38 @@ rclcpp_components_register_nodes(front_fusion_node
 install(TARGETS front_fusion_node
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib 
+  RUNTIME DESTINATION lib 
+)
+
+add_library(rear_fusion_node SHARED 
+  src/rear_fusion_node.cpp
+)
+
+target_include_directories(rear_fusion_node PUBLIC
+  include
+  ${Eigen3_INCLUDE_DIRS}
+)
+
+ament_target_dependencies(rear_fusion_node
+  rclcpp
+  rclcpp_components
+  sensor_msgs
+  visualization_msgs
+  lkas_aeb_msgs
+  pcl_conversions
+)
+
+target_link_libraries(rear_fusion_node
+  ${Eigen3_INCLUDE_DIRS}
+)
+
+rclcpp_components_register_nodes(rear_fusion_node
+  PLUGIN "lkas_aeb_fusion::RearFusionNode"
+)
+
+install(TARGETS rear_fusion_node
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
   RUNTIME DESTINATION lib 
 )
 

@@ -69,6 +69,16 @@ def generate_launch_description():
         }] 
     )
 
+    rear_perception_node = Node(
+        package='lkas_aeb_perception',
+        executable= 'rear_perception_node',
+        name= 'rear_perception_node',
+        output= 'screen',
+        parameters=[{
+            'model_path': model_path
+        }]
+    )
+
     vehicle_control_node = Node(
         package= 'lkas_aeb_control',
         executable= 'control_node',
@@ -148,6 +158,11 @@ def generate_launch_description():
                     'max_lateral_offset': 3.6,
                 }],
             ),
+            ComposableNode(
+                package='lkas_aeb_fusion',
+                plugin='lkas_aeb_fusion::RearFusionNode',
+                name='rear_fusion_node'
+            ),
         ],
         output='screen'
     )
@@ -158,6 +173,7 @@ def generate_launch_description():
         ego_vehicle,
         waypoint_launch,
         perception_node,
+        rear_perception_node,
         vehicle_control_node,
         map_publisher,
         vehicle_marker, 

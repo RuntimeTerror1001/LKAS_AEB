@@ -77,6 +77,12 @@ install(PROGRAMS
   RENAME perception_node
 )
 
+install(PROGRAMS
+  lkas_aeb_perception/nodes/rear_perception_node.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME rear_perception_node
+)
+
 # Install
 install(TARGETS lidar_preproc_node
   ARCHIVE DESTINATION lib

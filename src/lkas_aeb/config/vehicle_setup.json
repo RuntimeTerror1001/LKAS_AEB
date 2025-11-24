@@ -63,6 +63,22 @@
                     "noise_stddev": 0.0
                 },
                 {
+                    "type": "sensor.camera.rgb",
+                    "id": "rgb_rear",
+                    "spawn_point": {"x": -1.5, "y": 0.0, "z": 1.5, "roll": 0.0, "pitch": 0.0, "yaw": 180.0},
+                    "image_size_x": 640,
+                    "image_size_y": 480,
+                    "fox": 110.0
+                },
+                {
+                    "type": "sensor.other.radar",
+                    "id": "radar_rear",
+                    "spawn_point": {"x": -1.5, "y": 0.0, "z": 1.0, "roll": 0.0, "pitch": 0.0, "yaw": 180.0},
+                    "horizontal_fov": 30,
+                    "vertical_fov": 30,
+                    "range": 100
+                },
+                {
                     "type": "sensor.other.gnss",
                     "id": "gnss",
                     "spawn_point": {"x": 1.0, "y": 0.0, "z": 2.0},
