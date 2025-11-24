@@ -9,6 +9,7 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <depend>rclpy</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
@@ -17,6 +18,12 @@
   <depend>tf2_ros</depend>
   <depend>pcl_conversions</depend>
   <depend>pcl_ros</depend>
+  <depend>cv_bridge</depend>
+  <depend>lkas_aeb_msgs</depend>
+  <depend>carla_msgs</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>ultralytics</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

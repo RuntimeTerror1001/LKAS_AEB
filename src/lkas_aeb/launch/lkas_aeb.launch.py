@@ -8,12 +8,20 @@ from launch_ros.descriptions import ComposableNode
 
 def generate_launch_description():
     # Paths to package resources
-    package_path = get_package_share_directory('lkas_aeb')
+    lkas_pkg = get_package_share_directory('lkas_aeb')
+    
     carla_ros_bridge_path = get_package_share_directory('carla_ros_bridge')
     carla_spawn_objects_path = get_package_share_directory('carla_spawn_objects')
     waypoint_publisher_path = get_package_share_directory('carla_waypoint_publisher')
-    lidar_params_path = os.path.join(package_path, 'config', 'params', 'lidar_front.yaml')
-    rviz_config = os.path.join(package_path, 'config', 'rviz', 'lkas_aeb.rviz')
+    
+    # Config Paths
+    lidar_params_path = os.path.join(lkas_pkg, 'config', 'params', 'lidar_front.yaml')
+    lkas_params_path = os.path.join(lkas_pkg, 'config', 'params', 'lkas_params.yaml')
+    aeb_params_path = os.path.join(lkas_pkg, 'config', 'params', 'aeb_params.yaml')
+    rviz_config = os.path.join(lkas_pkg, 'config', 'rviz', 'lkas_aeb.rviz')
+
+    # Model Path
+    model_path = os.path.join(lkas_pkg, 'models', 'yolov8n.pt')
 
     # Launch CARLA ROS bridge
     carla_bridge = IncludeLaunchDescription(
@@ -35,7 +43,7 @@ def generate_launch_description():
         ),
         launch_arguments={
             'objects_definition_file':os.path.join(
-                package_path, 'config', 'vehicle_setup.json'),
+                lkas_pkg, 'config', 'vehicle_setup.json'),
         }.items()
     )
 
@@ -47,17 +55,29 @@ def generate_launch_description():
 
     # Launch ADAS nodes
     perception_node = Node(
-        package = 'lkas_aeb',
+        package = 'lkas_aeb_perception',
         executable = 'perception_node',
         name = 'perception_node',
-        output = 'screen' 
+        output = 'screen',
+        parameters=[{
+            'lkas_params_path': lkas_params_path,
+            'model_path': model_path,
+            'focal_length': 1100.0,
+            'confidence_threshold': 0.5,
+            'roi_width_pct': 0.8,
+            'roi_y_start_pct': 0.3
+        }] 
     )
 
     vehicle_control_node = Node(
-        package= 'lkas_aeb',
+        package= 'lkas_aeb_control',
         executable= 'control_node',
         name= 'control_node',
-        output= 'screen'
+        output= 'screen',
+        parameters=[{
+            'lkas_params_path': lkas_params_path,
+            'aeb_params_path': aeb_params_path,
+        }]
     )
 
     # Visualization Nodes
@@ -84,7 +104,7 @@ def generate_launch_description():
 
     # Spawn Traffic
     spawn_traffic = ExecuteProcess(
-        cmd=['python3', os.path.join(package_path, 'scripts', 'spawn_traffic.py')],
+        cmd=['python3', os.path.join(lkas_pkg, 'scripts', 'spawn_traffic.py')],
         output='screen',
         name='spawn_traffic'
     )
