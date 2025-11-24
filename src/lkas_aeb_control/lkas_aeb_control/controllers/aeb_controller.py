@@ -41,8 +41,8 @@ class AEBController:
         self.emergency_ttc = self.critical_ttc * 0.5 # Full emergency braking
 
         # Distance-based emergency braking for stationary objects
-        self.emergency_distance = 8.0   # Emergency brake if closer than 8m
-        self.warning_distance = 15.0    # Warning brake if closer than 15m
+        self.emergency_distance = 5.0   # Emergency brake if closer than 8m
+        self.warning_distance = 12.0    # Warning brake if closer than 15m
 
     def validate_obstacle_data(self, obstacle):
         """
@@ -292,7 +292,7 @@ class AEBController:
         # IMMEDIATE SAFETY OVERRIDE
         # ========================
         # Very close obstacles - immediate max braking
-        if distance < 5.0:  # Critical distance
+        if distance < 2.5:  # Critical distance
             brake_force = self.max_brake
             self.logger.warning(f"CRITICAL DISTANCE: {distance:.1f}m - MAXIMUM BRAKE!")
             return np.clip(brake_force, 0.0, self.max_brake)

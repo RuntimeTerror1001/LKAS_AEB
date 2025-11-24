@@ -13,10 +13,10 @@ from carla_msgs.msg import CarlaEgoVehicleControl, CarlaEgoVehicleStatus
 from carla_common.transforms import ros_pose_to_carla_transform
 
 from lkas_aeb_msgs.msg import LaneInfo, ObstacleArray
-from lkas_aeb.util.helpers import load_params
-from lkas_aeb.modules.control.pure_pursuit import PurePursuit
-from lkas_aeb.modules.control.speed_pid import SpeedPID
-from lkas_aeb.modules.control.aeb_controller import AEBController
+from lkas_aeb_perception.utils.helpers import load_params
+from lkas_aeb_control.controllers.pure_pursuit import PurePursuit
+from lkas_aeb_control.controllers.speed_pid import SpeedPID
+from lkas_aeb_control.controllers.aeb_controller import AEBController
 
 UNKNOWN_CLASS_ID = 65535
 
@@ -49,27 +49,16 @@ class ControlNode(Node):
         # PARAMETER LOADING
         # ========================
         
-        # Load configuration file paths
-        package_path = get_package_share_directory('lkas_aeb')
-        lkas_params_path = os.path.join(package_path, 'config', 'params', 'lkas_params.yaml')
-        aeb_params_path = os.path.join(package_path, 'config', 'params', 'aeb_params.yaml')
-
-        # Declare ROS parameters
-        self.declare_parameter('lkas_params_path', lkas_params_path)
-        self.declare_parameter('aeb_params_path', aeb_params_path)
+        lkas_params_path = self.declare_parameter('lkas_params_path', '').value
+        aeb_params_path = self.declare_parameter('aeb_params_path', '').value
         
-        # Load parameters from YAML files
-        lkas_params = load_params(self.get_parameter('lkas_params_path').value, logger=self.get_logger())
-        aeb_params = load_params(self.get_parameter('aeb_params_path').value, logger=self.get_logger())
-
-        # Extract and combine configuration sections
-        lkas_control_params = lkas_params['control']
-        aeb_control_params = aeb_params['control']
+        lkas_params = load_params(lkas_params_path, logger=self.get_logger())
+        aeb_params = load_params(aeb_params_path, logger=self.get_logger())
 
         control_params = {
             'control': {
-                **lkas_control_params,
-                **aeb_control_params
+                **lkas_params['control'],
+                **aeb_params['control']
             }
         }
 
@@ -80,10 +69,8 @@ class ControlNode(Node):
         self.speed_pid = SpeedPID(control_params)
         self.aeb_controller = AEBController(control_params, self.get_logger())
 
-        control_defaults = control_params['control']
-        self.default_lane_width = control_defaults.get('default_lane_width', 3.5)
-        self.obstacle_path_lateral_margin = control_defaults.get('obstacle_path_lateral_margin', 0.5)
-        self.obstacle_projection_window = int(control_defaults.get('obstacle_projection_window', 75))
+        self.default_lane_width = control_params['control'].get('default_lane_width', 3.5)
+        self.obstacle_path_lateral_margin = control_params['control'].get('obstacle_path_lateral_margin', 0.5)
 
         # ========================
         # STATE VARIABLES
@@ -130,7 +117,7 @@ class ControlNode(Node):
             PoseStamped, '/goal_pose', self.goal_cb, 10
         )
 
-        # Publisher
+        # Publishers
         self.control_pub = self.create_publisher(
             CarlaEgoVehicleControl, '/carla/hero/vehicle_control_cmd', 10
         )
@@ -677,9 +664,9 @@ class ControlNode(Node):
         # CLASS-SPECIFIC DISTANCE THRESHOLDS
         # ========================
         if closest_class in [2, 5, 7]:  # Cars, buses, trucks
-            critical_distance = 5.0    # Emergency stop
-            brake_distance = 12.0      # Start heavy braking
-            slow_distance = 25.0       # Start speed reduction
+            critical_distance = 3.0    # Emergency stop
+            brake_distance = 8.0      # Start heavy braking
+            slow_distance = 20.0       # Start speed reduction
             comfort_distance = 40.0    # Comfortable following
         elif closest_class in [0]:  # Pedestrians
             critical_distance = 3.0

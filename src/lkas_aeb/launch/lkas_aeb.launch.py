@@ -9,7 +9,6 @@ from launch_ros.descriptions import ComposableNode
 def generate_launch_description():
     # Paths to package resources
     lkas_pkg = get_package_share_directory('lkas_aeb')
-    perception_pkg = get_package_share_directory('lkas_aeb_perception')
     
     carla_ros_bridge_path = get_package_share_directory('carla_ros_bridge')
     carla_spawn_objects_path = get_package_share_directory('carla_spawn_objects')
@@ -71,10 +70,14 @@ def generate_launch_description():
     )
 
     vehicle_control_node = Node(
-        package= 'lkas_aeb',
+        package= 'lkas_aeb_control',
         executable= 'control_node',
         name= 'control_node',
-        output= 'screen'
+        output= 'screen',
+        parameters=[{
+            'lkas_params_path': lkas_params_path,
+            'aeb_params_path': aeb_params_path,
+        }]
     )
 
     # Visualization Nodes
